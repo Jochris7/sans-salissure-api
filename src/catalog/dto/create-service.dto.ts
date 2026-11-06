@@ -1,4 +1,11 @@
-import { IsIn, IsOptional, IsString, MinLength } from 'class-validator';
+import {
+  IsIn,
+  IsInt,
+  IsOptional,
+  IsString,
+  Min,
+  MinLength,
+} from 'class-validator';
 import {
   SERVICE_ICON_NAMES,
   type ServiceIconName,
@@ -16,4 +23,11 @@ export class CreateServiceDto {
   @IsOptional()
   @IsIn(SERVICE_ICON_NAMES)
   icon?: ServiceIconName;
+
+  // Prix par défaut : stocké comme une option "default" qui disparaît dès que
+  // l'admin ajoute de vraies options.
+  @IsOptional()
+  @IsInt()
+  @Min(0)
+  defaultPrice?: number;
 }

@@ -47,6 +47,8 @@ export class AuthController {
   adminMe(@CurrentAdmin() admin: AdminSessionPayload) {
     return { authed: true, email: admin.email };
   }
+
+  @UseGuards(AdminJwtGuard)
   @Post('admin')
   createAdmin(@Body() dto: CreateAdminDto) {
     return this.auth.createAdmin(dto.email, dto.password);

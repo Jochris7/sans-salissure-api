@@ -10,6 +10,10 @@ import { UpdateVariantDto } from './dto/update-variant.dto';
 import { runOrConflict } from '../common/db-errors';
 import { DEFAULT_SERVICE_ICON } from '../entities/service-icons';
 
+// Option créée automatiquement avec le prix par défaut d'un service ; retirée
+// dès qu'une vraie option est ajoutée.
+export const DEFAULT_VARIANT_ID = 'default';
+
 @Injectable()
 export class CatalogService {
   constructor(
@@ -36,7 +40,20 @@ export class CatalogService {
       icon: dto.icon ?? DEFAULT_SERVICE_ICON,
       variants: [],
     });
-    return this.serviceRepo.save(service);
+    const saved = await this.serviceRepo.save(service);
+    if (dto.defaultPrice !== undefined) {
+      saved.variants = [
+        await this.variantRepo.save(
+          this.variantRepo.create({
+            serviceId: id,
+            id: DEFAULT_VARIANT_ID,
+            label: dto.label,
+            price: dto.defaultPrice,
+          }),
+        ),
+      ];
+    }
+    return saved;
   }
 
   async updateService(id: string, dto: UpdateServiceDto): Promise<Service> {
@@ -62,7 +79,12 @@ export class CatalogService {
       label: dto.label,
       price: dto.price,
     });
-    return this.variantRepo.save(variant);
+    const saved = await this.variantRepo.save(variant);
+    // Le prix par défaut s'efface quand de vraies options existent.
+    await this.variantRepo
+      .delete({ serviceId, id: DEFAULT_VARIANT_ID })
+      .catch(() => undefined);
+    return saved;
   }
 
   async updateVariant(
