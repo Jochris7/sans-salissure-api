@@ -22,6 +22,7 @@ export enum PaymentMethod {
 
 export enum OrderStatus {
   nouvelle = 'nouvelle',
+  acceptee = 'acceptee',
   en_cours = 'en_cours',
   terminee = 'terminee',
   payee = 'payee',
@@ -45,6 +46,14 @@ export class Order {
 
   @Column({ type: 'text' })
   quartierId!: string;
+
+  // Quartier saisi par le client quand il n'est pas dans la liste
+  // (quartierId vaut alors 'autre') ; les frais sont fixés à l'acceptation.
+  @Column({ type: 'text', nullable: true })
+  quartierCustom!: string | null;
+
+  @Column({ type: 'integer', nullable: true })
+  fraisCustom!: number | null;
 
   @Column({ type: 'timestamp' })
   datetime!: Date;

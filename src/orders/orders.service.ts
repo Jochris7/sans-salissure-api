@@ -1,4 +1,5 @@
 import {
+  BadRequestException,
   ForbiddenException,
   Injectable,
   NotFoundException,
@@ -39,7 +40,13 @@ export class OrdersService {
   // assignée — c'est un prestataire qui la prendra en charge ensuite.
   async create(dto: CreateOrderDto): Promise<Order> {
     const { cart, ...rest } = dto;
-    const paidUpfront = rest.paymentTiming === 'avant';
+    const custom =
+      rest.quartierId === 'autre' ? rest.quartierCustom?.trim() : undefined;
+    if (rest.quartierId === 'autre' && !custom) {
+      throw new BadRequestException('Précisez votre quartier');
+    }
+    // Aucun paiement en ligne n'est encore branché : rien n'est encaissé à la commande.
+    const paidUpfront = false;
 
     return this.dataSource.transaction(async (manager) => {
       const order = manager.create(Order, {
@@ -47,6 +54,8 @@ export class OrdersService {
         clientName: rest.clientName,
         phone: rest.phone,
         quartierId: rest.quartierId,
+        quartierCustom: custom ?? null,
+        fraisCustom: null,
         datetime: new Date(rest.datetime),
         paymentTiming: rest.paymentTiming as PaymentTiming,
         paymentMethod: rest.paymentMethod as PaymentMethod,
@@ -64,6 +73,12 @@ export class OrdersService {
     });
   }
 
+  // Les lignes de la commande partent avec elle (ON DELETE CASCADE).
+  async remove(id: string): Promise<void> {
+    const result = await this.orderRepo.delete({ id });
+    if (!result.affected) throw new NotFoundException('Commande introuvable');
+  }
+
   // Un prestataire ne peut toucher que ses propres commandes, ou en prendre
   // une de libre (assignedToId encore null) — jamais réassigner ou modifier
   // une commande qui appartient à quelqu'un d'autre. L'admin n'a aucune
@@ -77,6 +92,17 @@ export class OrdersService {
     if (!order) throw new NotFoundException('Commande introuvable');
 
     if (staff.role === 'prestataire') {
+      // L'admin accepte d'abord ; le prestataire ne voit passer qu'ensuite.
+      if (order.status === OrderStatus.nouvelle) {
+        throw new ForbiddenException("Cette commande n'est pas encore acceptée");
+      }
+      if (
+        dto.fraisCustom !== undefined ||
+        dto.status === OrderStatus.nouvelle ||
+        dto.status === OrderStatus.acceptee
+      ) {
+        throw new ForbiddenException("Action réservée à l'administrateur");
+      }
       const myId = staff.session.prestataireId;
       const isMine = order.assignedToId === myId;
       const isClaimingFree =
@@ -93,7 +119,17 @@ export class OrdersService {
       }
     }
 
+    if (
+      order.quartierId === 'autre' &&
+      dto.status !== undefined &&
+      dto.status !== OrderStatus.nouvelle &&
+      (dto.fraisCustom ?? order.fraisCustom) === null
+    ) {
+      throw new BadRequestException("Indiquez les frais avant d'accepter");
+    }
+
     const updateData: Partial<Order> = {};
+    if (dto.fraisCustom !== undefined) updateData.fraisCustom = dto.fraisCustom;
     if (dto.status !== undefined) updateData.status = dto.status;
     if (dto.assignedToId !== undefined)
       updateData.assignedToId = dto.assignedToId;

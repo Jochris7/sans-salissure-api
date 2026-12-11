@@ -4,8 +4,10 @@ import {
   IsArray,
   IsIn,
   IsInt,
+  IsOptional,
   IsPositive,
   IsString,
+  MaxLength,
   MinLength,
   ValidateNested,
 } from 'class-validator';
@@ -36,6 +38,11 @@ export class CreateOrderDto {
   @IsString()
   @MinLength(1)
   quartierId!: string;
+
+  @IsOptional()
+  @IsString()
+  @MaxLength(120)
+  quartierCustom?: string;
 
   @IsString()
   @MinLength(1)

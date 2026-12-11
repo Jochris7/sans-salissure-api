@@ -1,6 +1,7 @@
 import {
   Body,
   Controller,
+  Delete,
   Get,
   Param,
   Patch,
@@ -8,6 +9,7 @@ import {
   UseGuards,
 } from '@nestjs/common';
 import { StaffGuard } from '../auth/guards/staff.guard';
+import { AdminJwtGuard } from '../auth/guards/admin-jwt.guard';
 import { CurrentStaff } from '../auth/decorators';
 import { OrdersService } from './orders.service';
 import { CreateOrderDto } from './dto/create-order.dto';
@@ -37,5 +39,13 @@ export class OrdersController {
     @CurrentStaff() staff: StaffSession,
   ) {
     return this.orders.update(id, dto, staff);
+  }
+
+  // Suppression réservée à l'admin (jamais au prestataire).
+  @UseGuards(AdminJwtGuard)
+  @Delete(':id')
+  async remove(@Param('id') id: string) {
+    await this.orders.remove(id);
+    return { ok: true };
   }
 }
