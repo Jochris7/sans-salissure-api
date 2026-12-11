@@ -56,7 +56,8 @@ export class PrestatairesService {
     const current = await this.repo.findOneBy({ id });
     if (!current) throw new NotFoundException('Introuvable');
 
-    const active = dto.active ?? !current.active;
+    // Sans "active" dans la demande (ex. nouveau PIN), l'état ne change pas.
+    const active = dto.active ?? current.active;
     let pin: string | undefined;
     let pinHash = current.pinHash;
     if (dto.resetPin) {

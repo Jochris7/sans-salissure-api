@@ -6,10 +6,7 @@ import { Repository } from 'typeorm';
 import * as bcrypt from 'bcryptjs';
 import { Prestataire } from '../../entities/Prestataire';
 import type { PrestataireSessionPayload } from '../types';
-
-function normalizePhone(phone: string): string {
-  return phone.replace(/\s+/g, '');
-}
+import { loginId, phoneKey } from '../../common/prestataire-login';
 
 @Injectable()
 export class PrestataireLocalStrategy extends PassportStrategy(
@@ -23,23 +20,30 @@ export class PrestataireLocalStrategy extends PassportStrategy(
     super({ usernameField: 'phone', passwordField: 'pin' });
   }
 
+  // "phone" reçoit l'identifiant (ou, comme avant, le numéro de téléphone).
   async validate(
     phone: string,
     pin: string,
   ): Promise<PrestataireSessionPayload> {
-    if (!phone || !pin)
-      throw new UnauthorizedException('Numéro ou code PIN incorrect');
+    const error = 'Identifiant ou code PIN incorrect';
+    if (!phone || !pin) throw new UnauthorizedException(error);
 
+    // L'identifiant et le numéro sont tous deux des chiffres : on accepte l'un
+    // ou l'autre, avec ou sans espaces.
+    const typed = phone.replace(/\s+/g, '');
     const list = await this.prestataireRepo.find({ where: { active: true } });
-    const target = list.find(
-      (p) => normalizePhone(p.phone) === normalizePhone(phone),
+    const candidates = list.filter(
+      (p) =>
+        loginId(p.name, p.phone) === typed ||
+        phoneKey(p.phone) === phoneKey(typed),
     );
-    if (!target)
-      throw new UnauthorizedException('Numéro ou code PIN incorrect');
 
-    const valid = await bcrypt.compare(pin, target.pinHash);
-    if (!valid) throw new UnauthorizedException('Numéro ou code PIN incorrect');
-
-    return { role: 'prestataire', prestataireId: target.id };
+    // Deux prestataires peuvent avoir le même identifiant : le PIN départage.
+    for (const target of candidates) {
+      if (await bcrypt.compare(pin.trim(), target.pinHash)) {
+        return { role: 'prestataire', prestataireId: target.id };
+      }
+    }
+    throw new UnauthorizedException(error);
   }
 }
