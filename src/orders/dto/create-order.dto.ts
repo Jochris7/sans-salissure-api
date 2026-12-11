@@ -35,6 +35,10 @@ export class CreateOrderDto {
   @MinLength(1)
   phone!: string;
 
+  @IsOptional()
+  @IsIn(['Madame', 'Monsieur'])
+  civility?: 'Madame' | 'Monsieur';
+
   @IsString()
   @MinLength(1)
   quartierId!: string;

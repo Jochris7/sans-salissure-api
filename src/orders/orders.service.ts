@@ -17,6 +17,9 @@ import { CreateOrderDto } from './dto/create-order.dto';
 import { UpdateOrderDto } from './dto/update-order.dto';
 import type { StaffSession } from '../auth/types';
 
+// Mission réalisée : plus d'annulation ni de changement d'affectation.
+const DONE: OrderStatus[] = [OrderStatus.terminee, OrderStatus.payee];
+
 function generateRef(): string {
   return `SS-${Date.now().toString().slice(-6)}`;
 }
@@ -53,6 +56,8 @@ export class OrdersService {
         ref: generateRef(),
         clientName: rest.clientName,
         phone: rest.phone,
+        civility: rest.civility ?? null,
+        note: null,
         quartierId: rest.quartierId,
         quartierCustom: custom ?? null,
         fraisCustom: null,
@@ -75,8 +80,14 @@ export class OrdersService {
 
   // Les lignes de la commande partent avec elle (ON DELETE CASCADE).
   async remove(id: string): Promise<void> {
-    const result = await this.orderRepo.delete({ id });
-    if (!result.affected) throw new NotFoundException('Commande introuvable');
+    const order = await this.orderRepo.findOneBy({ id });
+    if (!order) throw new NotFoundException('Commande introuvable');
+    if (DONE.includes(order.status)) {
+      throw new BadRequestException(
+        'Une mission terminée ne peut plus être annulée',
+      );
+    }
+    await this.orderRepo.delete({ id });
   }
 
   // Un prestataire ne peut toucher que ses propres commandes, ou en prendre
@@ -98,6 +109,7 @@ export class OrdersService {
       }
       if (
         dto.fraisCustom !== undefined ||
+        dto.note !== undefined ||
         dto.status === OrderStatus.nouvelle ||
         dto.status === OrderStatus.acceptee
       ) {
@@ -120,6 +132,18 @@ export class OrdersService {
     }
 
     if (
+      DONE.includes(order.status) &&
+      ((dto.assignedToId !== undefined &&
+        dto.assignedToId !== order.assignedToId) ||
+        (dto.status !== undefined && !DONE.includes(dto.status)) ||
+        dto.note !== undefined)
+    ) {
+      throw new BadRequestException(
+        'Une mission terminée ne peut plus être modifiée',
+      );
+    }
+
+    if (
       order.quartierId === 'autre' &&
       dto.status !== undefined &&
       dto.status !== OrderStatus.nouvelle &&
@@ -129,6 +153,7 @@ export class OrdersService {
     }
 
     const updateData: Partial<Order> = {};
+    if (dto.note !== undefined) updateData.note = dto.note.trim() || null;
     if (dto.fraisCustom !== undefined) updateData.fraisCustom = dto.fraisCustom;
     if (dto.status !== undefined) updateData.status = dto.status;
     if (dto.assignedToId !== undefined)

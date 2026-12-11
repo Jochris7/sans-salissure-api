@@ -44,6 +44,14 @@ export class Order {
   @Column({ type: 'text' })
   phone!: string;
 
+  // "Madame" ou "Monsieur", choisi à la réservation (anciennes commandes : null).
+  @Column({ type: 'text', nullable: true })
+  civility!: string | null;
+
+  // Consigne de l'admin à l'attention du prestataire.
+  @Column({ type: 'text', nullable: true })
+  note!: string | null;
+
   @Column({ type: 'text' })
   quartierId!: string;
 
