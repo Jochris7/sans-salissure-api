@@ -1,0 +1,26 @@
+# Stack Portainer (Swarm). Les valeurs ${...} se saisissent dans
+# Portainer > Stacks > sans-salisure > Environment variables.
+version: '3.8'
+
+services:
+  frontend:
+    image: johan404brain/sans-salissure-frontend:latest
+    ports:
+      - "3007:3007"
+    deploy:
+      restart_policy:
+        condition: on-failure
+
+  backend:
+    image: johan404brain/sans-salissure-api:v2
+    ports:
+      - "3008:3000"
+    environment:
+      PORT: "3000"
+      DATABASE_URL: "${DATABASE_URL}"
+      AUTH_SECRET: "${AUTH_SECRET}"
+      # Adresse exacte tapée dans le navigateur, sans / à la fin.
+      CORS_ORIGIN: "${CORS_ORIGIN}"
+    deploy:
+      restart_policy:
+        condition: on-failure

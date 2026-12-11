@@ -201,8 +201,20 @@ async function main() {
   const adminEmail = 'admin@sanssalissure.ci';
   const existingAdmin = await adminRepo.findOneBy({ email: adminEmail });
   if (!existingAdmin) {
-    const passwordHash = await bcrypt.hash('sansalissure2026', 10);
+    const password = process.env.ADMIN_PASSWORD;
+    if (!password || password.length < 10) {
+      throw new Error('ADMIN_PASSWORD manquant ou trop court (10 caractères minimum)');
+    }
+    const passwordHash = await bcrypt.hash(password, 12);
     await adminRepo.save(adminRepo.create({ email: adminEmail, passwordHash }));
+  }
+
+  // Par défaut seul l'admin est créé. SEED_DEMO=true (en local) ajoute le catalogue
+  // et les données de démonstration : jamais en production.
+  if (process.env.SEED_DEMO !== 'true') {
+    console.log('Seed terminé (admin uniquement).');
+    await ds.destroy();
+    return;
   }
 
   console.log('Seed: quartiers...');

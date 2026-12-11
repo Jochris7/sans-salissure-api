@@ -39,7 +39,10 @@ export class AuthService {
     return {
       httpOnly: true,
       sameSite: 'lax',
-      secure: process.env.NODE_ENV === 'production',
+      // COOKIE_SECURE=false : uniquement tant que l'app est servie en HTTP.
+      secure: process.env.COOKIE_SECURE
+        ? process.env.COOKIE_SECURE === 'true'
+        : process.env.NODE_ENV === 'production',
       path: '/',
       maxAge: 60 * 60 * 24 * 7 * 1000,
     };
